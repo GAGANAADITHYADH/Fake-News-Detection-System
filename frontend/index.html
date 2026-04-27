@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TruthShield AI — Fake News Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #050A0E;
+  --surface: #0D1B2A;
+  --surface2: #112236;
+  --border: #1E3A52;
+  --accent: #00E5FF;
+  --accent2: #FF4D6D;
+  --warn: #FFB300;
+  --good: #00E676;
+  --text: #E8F4FD;
+  --muted: #6B8FA8;
+  --glow: 0 0 30px rgba(0,229,255,0.15);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 24px;
+  position: relative;
+  z-index: 1;
+}
+
+/* HEADER */
+header {
+  padding: 40px 0 32px;
+  text-align: center;
+  position: relative;
+}
+
+.logo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(0,229,255,0.08);
+  border: 1px solid rgba(0,229,255,0.2);
+  border-radius: 100px;
+  padding: 6px 18px 6px 8px;
+  margin-bottom: 24px;
+  animation: fadeInDown 0.6s ease;
+}
+
+.logo-badge .dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(1.3)} }
+@keyframes fadeInDown { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes fadeInUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+@keyframes scan { 0%{top:0} 100%{top:100%} }
+
+.logo-badge span { font-family:'Space Mono',monospace; font-size:12px; color:var(--accent); letter-spacing:2px; text-transform:uppercase; }
+
+h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin-bottom: 16px;
+  animation: fadeInDown 0.7s ease 0.1s both;
+}
+
+h1 .highlight {
+  background: linear-gradient(135deg, var(--accent), #0080FF);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 1.05rem;
+  max-width: 500px;
+  margin: 0 auto 32px;
+  line-height: 1.6;
+  animation: fadeInDown 0.7s ease 0.2s both;
+}
+
+.lang-tags {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  animation: fadeInDown 0.7s ease 0.3s both;
+}
+
+.lang-tag {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 4px 14px;
+  font-size: 12px;
+  font-family: 'Space Mono', monospace;
+  color: var(--muted);
+}
+
+/* MAIN CARD */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+  margin-bottom: 24px;
+  position: relative;
+  overflow: hidden;
+  animation: fadeInUp 0.8s ease 0.4s both;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.6;
+}
+
+.input-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+  display: block;
+}
+
+.lang-select-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.lang-btn {
+  flex: 1;
+  padding: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.lang-btn.active, .lang-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0,229,255,0.06);
+}
+
+textarea {
+  width: 100%;
+  min-height: 160px;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  resize: vertical;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  outline: none;
+}
+
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,229,255,0.1);
+}
+
+textarea::placeholder { color: var(--muted); }
+
+.char-count {
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+  font-family: 'Space Mono', monospace;
+}
+
+.url-input {
+  width: 100%;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  margin-top: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.url-input:focus { border-color: var(--accent); }
+.url-input::placeholder { color: var(--muted); }
+
+.analyze-btn {
+  width: 100%;
+  margin-top: 20px;
+  padding: 18px;
+  background: linear-gradient(135deg, var(--accent), #0080FF);
+  border: none;
+  border-radius: 12px;
+  color: #000;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  letter-spacing: 0.5px;
+  position: relative;
+  overflow: hidden;
+}
+
+.analyze-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,229,255,0.4); }
+.analyze-btn:active { transform: translateY(0); }
+.analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.analyze-btn .btn-text { position: relative; z-index: 1; }
+
+/* LOADING */
+.loading {
+  display: none;
+  text-align: center;
+  padding: 40px 0;
+}
+
+.loading.active { display: block; }
+
+.scan-container {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 20px;
+  position: relative;
+  border: 2px solid rgba(0,229,255,0.2);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.scan-line {
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: scan 1.5s linear infinite;
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.scan-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+}
+
+.loading-text {
+  font-family: 'Space Mono', monospace;
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+
+/* RESULT */
+#result { display: none; animation: fadeInUp 0.5s ease; }
+
+.verdict-banner {
+  border-radius: 16px;
+  padding: 28px;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid;
+}
+
+.verdict-banner.fake {
+  background: rgba(255,77,109,0.08);
+  border-color: rgba(255,77,109,0.3);
+}
+.verdict-banner.likely-fake {
+  background: rgba(255,179,0,0.08);
+  border-color: rgba(255,179,0,0.3);
+}
+.verdict-banner.uncertain {
+  background: rgba(108,153,255,0.08);
+  border-color: rgba(108,153,255,0.3);
+}
+.verdict-banner.real {
+  background: rgba(0,230,118,0.08);
+  border-color: rgba(0,230,118,0.3);
+}
+
+.verdict-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.verdict-label {
+  font-family: 'Space Mono', monospace;
+  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.verdict-label.fake { color: var(--accent2); }
+.verdict-label.likely-fake { color: var(--warn); }
+.verdict-label.uncertain { color: #6C99FF; }
+.verdict-label.real { color: var(--good); }
+
+.credibility-ring {
+  text-align: center;
+  min-width: 80px;
+}
+
+.ring-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 4px;
+}
+
+.ring-wrap svg { transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 6; }
+.ring-fill { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+.ring-fill.fake { stroke: var(--accent2); }
+.ring-fill.likely-fake { stroke: var(--warn); }
+.ring-fill.uncertain { stroke: #6C99FF; }
+.ring-fill.real { stroke: var(--good); }
+
+.ring-number {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ring-label { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; letter-spacing: 1px; }
+
+.verdict-explanation {
+  margin-top: 16px;
+  color: rgba(232,244,253,0.8);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Details grid */
+.details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+@media(max-width: 600px) { .details-grid { grid-template-columns: 1fr; } }
+
+.detail-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.detail-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.detail-value {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* Red flags */
+.flags-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.flags-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.flags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.flag-chip {
+  background: rgba(255,77,109,0.1);
+  border: 1px solid rgba(255,77,109,0.25);
+  border-radius: 100px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #FF8FA3;
+}
+
+.no-flags {
+  color: var(--good);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Confidence bar */
+.confidence-section { margin-bottom: 20px; }
+
+.conf-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.conf-bar-wrap {
+  background: rgba(255,255,255,0.05);
+  border-radius: 100px;
+  height: 8px;
+  overflow: hidden;
+}
+
+.conf-bar-fill {
+  height: 100%;
+  border-radius: 100px;
+  transition: width 1s ease;
+}
+
+/* Stats */
+.stats-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 32px;
+  animation: fadeInUp 0.8s ease 0.6s both;
+}
+
+.stat-card {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  text-align: center;
+}
+
+.stat-number {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  display: block;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/* Samples */
+.samples {
+  margin-top: 32px;
+  animation: fadeInUp 0.8s ease 0.7s both;
+}
+
+.samples-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.sample-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media(max-width:600px) { .sample-grid { grid-template-columns: 1fr; } .stats-row { flex-direction: column; } }
+
+.sample-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: var(--text);
+}
+
+.sample-btn:hover { border-color: var(--accent); background: rgba(0,229,255,0.05); }
+
+.sample-tag {
+  font-size: 10px;
+  font-family: 'Space Mono', monospace;
+  letter-spacing: 1px;
+  padding: 2px 8px;
+  border-radius: 100px;
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+.sample-tag.fake-tag { background: rgba(255,77,109,0.15); color: #FF8FA3; }
+.sample-tag.real-tag { background: rgba(0,230,118,0.15); color: var(--good); }
+
+.sample-text {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Footer */
+footer {
+  text-align: center;
+  padding: 40px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.footer-links { display: flex; justify-content: center; gap: 20px; margin-top: 10px; }
+.footer-links a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
+.footer-links a:hover { color: var(--accent); }
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 20px;
+  font-size: 14px;
+  transform: translateY(100px);
+  opacity: 0;
+  transition: all 0.3s;
+  z-index: 100;
+  max-width: 300px;
+}
+
+.toast.show { transform: translateY(0); opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo-badge">
+      <div class="dot"></div>
+      <span>TruthShield AI — Live Detection</span>
+    </div>
+    <h1>Detect <span class="highlight">Fake News</span><br>Before It Spreads</h1>
+    <p class="subtitle">AI-powered multilingual misinformation detection built for Sri Lanka's digital landscape.</p>
+    <div class="lang-tags">
+      <span class="lang-tag">🇱🇰 Sinhala</span>
+      <span class="lang-tag">🇱🇰 Tamil</span>
+      <span class="lang-tag">🌐 English</span>
+      <span class="lang-tag">+ Auto-Detect</span>
+    </div>
+  </header>
+
+  <!-- Input Card -->
+  <div class="card">
+    <label class="input-label">Select Language</label>
+    <div class="lang-select-row">
+      <button class="lang-btn active" onclick="selectLang(this,'auto')">🔍 Auto-Detect</button>
+      <button class="lang-btn" onclick="selectLang(this,'english')">English</button>
+      <button class="lang-btn" onclick="selectLang(this,'sinhala')">සිංහල</button>
+      <button class="lang-btn" onclick="selectLang(this,'tamil')">தமிழ்</button>
+    </div>
+
+    <label class="input-label">Paste News Text or Article</label>
+    <textarea id="newsText" placeholder="Paste the news article, WhatsApp message, Facebook post, or any text you want to verify..." oninput="updateCount()"></textarea>
+    <div class="char-count" id="charCount">0 characters</div>
+
+    <input type="text" class="url-input" id="sourceUrl" placeholder="🔗 Optional: Paste source URL for context"/>
+
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+      <span class="btn-text">⚡ Analyze for Fake News</span>
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="scan-container">
+      <div class="scan-line"></div>
+      <div class="scan-icon">🧠</div>
+    </div>
+    <div class="loading-text" id="loadingText">SCANNING TEXT...</div>
+  </div>
+
+  <!-- Result -->
+  <div id="result">
+    <div class="verdict-banner" id="verdictBanner">
+      <div class="verdict-top">
+        <div>
+          <div style="font-family:'Space Mono',monospace;font-size:11px;letter-spacing:2px;color:var(--muted);margin-bottom:8px">VERDICT</div>
+          <div class="verdict-label" id="verdictLabel">ANALYZING...</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;font-family:'Space Mono',monospace" id="langDetected"></div>
+        </div>
+        <div class="credibility-ring">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72" width="72" height="72">
+              <circle class="ring-bg" cx="36" cy="36" r="30"/>
+              <circle class="ring-fill" id="ringFill" cx="36" cy="36" r="30"
+                stroke-dasharray="188.5"
+                stroke-dashoffset="188.5"/>
+            </svg>
+            <div class="ring-number" id="ringNumber">0</div>
+          </div>
+          <div class="ring-label">CREDIBILITY</div>
+        </div>
+      </div>
+      <div class="verdict-explanation" id="verdictExplanation"></div>
+    </div>
+
+    <div class="details-grid">
+      <div class="detail-card">
+        <div class="detail-title">Confidence Score</div>
+        <div class="conf-bar-wrap" style="margin-bottom:8px">
+          <div class="conf-bar-fill" id="confBar" style="width:0%"></div>
+        </div>
+        <div class="detail-value" id="confValue">—</div>
+      </div>
+      <div class="detail-card">
+        <div class="detail-title">Language Detected</div>
+        <div class="detail-value" id="langValue">—</div>
+      </div>
+      <div class="detail-card">
+        <div class="detail-title">Processing Time</div>
+        <div class="detail-value" id="timeValue">—</div>
+      </div>
+      <div class="detail-card">
+        <div class="detail-title">Red Flags Found</div>
+        <div class="detail-value" id="flagCount">—</div>
+      </div>
+    </div>
+
+    <div class="flags-card">
+      <div class="flags-title">⚠ Red Flags Detected</div>
+      <div class="flags-list" id="flagsList"></div>
+    </div>
+
+    <button class="analyze-btn" onclick="resetForm()" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">
+      ← Analyze Another Article
+    </button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card">
+      <span class="stat-number" id="statTotal">0</span>
+      <div class="stat-label">Total Analyzed</div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number" style="color:var(--accent2)" id="statFake">0</span>
+      <div class="stat-label">Fake Detected</div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-number" style="color:var(--good)" id="statReal">0</span>
+      <div class="stat-label">Credible</div>
+    </div>
+  </div>
+
+  <!-- Sample News -->
+  <div class="samples">
+    <div class="samples-title">Try Sample News</div>
+    <div class="sample-grid">
+      <button class="sample-btn" onclick="loadSample(0)">
+        <div class="sample-tag fake-tag">LIKELY FAKE</div>
+        <div class="sample-text">SHOCKING!!! Government hiding the TRUTH about 5G towers causing COVID!! SHARE before they delete this!! Scientists EXPOSED!!</div>
+      </button>
+      <button class="sample-btn" onclick="loadSample(1)">
+        <div class="sample-tag real-tag">CREDIBLE</div>
+        <div class="sample-text">According to the Central Bank of Sri Lanka, the inflation rate fell to 4.2% in March 2024, down from 5.9% the previous month, according to official data.</div>
+      </button>
+      <button class="sample-btn" onclick="loadSample(2)">
+        <div class="sample-tag fake-tag">FAKE</div>
+        <div class="sample-text">Breaking: Unnamed sources say the President secretly met with foreign agents. They don't want you to know the hidden truth. Forward this to everyone NOW before they cover it up!</div>
+      </button>
+      <button class="sample-btn" onclick="loadSample(3)">
+        <div class="sample-tag real-tag">CREDIBLE</div>
+        <div class="sample-text">Researchers at the University of Colombo published a study in the Journal of Climate Science showing rainfall patterns in the Western Province have shifted by 12% over the last decade.</div>
+      </button>
+    </div>
+  </div>
+
+  <footer>
+    <div>Built for Sri Lanka 🇱🇰 | Supports Sinhala, Tamil & English</div>
+    <div class="footer-links">
+      <a href="#" onclick="showToast('API documentation coming soon!')">API Docs</a>
+      <a href="#" onclick="showToast('GitHub repo will be linked here!')">GitHub</a>
+      <a href="#" onclick="showToast('Report a false result to help us improve!')">Report Error</a>
+    </div>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_URL = 'http://localhost:8000';
+let selectedLang = 'auto';
+let sessionStats = { total: 0, fake: 0, real: 0 };
+
+const SAMPLES = [
+  "SHOCKING!!! Government hiding the TRUTH about 5G towers causing COVID!! SHARE before they delete this!! Scientists EXPOSED!! They don't want you to know!! Wake up people!!",
+  "According to the Central Bank of Sri Lanka, the inflation rate fell to 4.2% in March 2024, down from 5.9% the previous month, based on official Consumer Price Index data.",
+  "Breaking: Unnamed sources say the President secretly met with foreign agents. They don't want you to know the hidden truth about what's happening. Forward this to everyone NOW before they cover it up!",
+  "Researchers at the University of Colombo published a peer-reviewed study in the Journal of Climate Science showing rainfall patterns in the Western Province have shifted by 12% over the last decade."
+];
+
+function selectLang(btn, lang) {
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedLang = lang;
+}
+
+function updateCount() {
+  const len = document.getElementById('newsText').value.length;
+  document.getElementById('charCount').textContent = `${len} characters`;
+}
+
+function loadSample(i) {
+  document.getElementById('newsText').value = SAMPLES[i];
+  updateCount();
+  document.getElementById('newsText').focus();
+  showToast('Sample loaded! Click Analyze to check it.');
+}
+
+function resetForm() {
+  document.getElementById('newsText').value = '';
+  document.getElementById('sourceUrl').value = '';
+  document.getElementById('charCount').textContent = '0 characters';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('loading').classList.remove('active');
+  document.getElementById('analyzeBtn').disabled = false;
+  document.querySelector('.card').style.display = 'block';
+  updateCount();
+}
+
+async function analyze() {
+  const text = document.getElementById('newsText').value.trim();
+  if (text.length < 20) {
+    showToast('⚠ Please enter at least 20 characters to analyze.');
+    return;
+  }
+
+  document.querySelector('.card').style.display = 'none';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('loading').classList.add('active');
+  document.getElementById('analyzeBtn').disabled = true;
+
+  const loadingTexts = ['SCANNING TEXT...', 'DETECTING LANGUAGE...', 'CHECKING PATTERNS...', 'RUNNING AI MODEL...', 'GENERATING VERDICT...'];
+  let li = 0;
+  const lt = setInterval(() => {
+    document.getElementById('loadingText').textContent = loadingTexts[li % loadingTexts.length];
+    li++;
+  }, 700);
+
+  try {
+    let result;
+    
+    // Try API first, fall back to client-side detection
+    try {
+      const response = await fetch(`${API_URL}/detect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, language: selectedLang, source_url: document.getElementById('sourceUrl').value || null }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (response.ok) {
+        result = await response.json();
+      } else {
+        throw new Error('API error');
+      }
+    } catch (e) {
+      // Fallback: client-side detection
+      result = clientSideDetect(text);
+    }
+
+    clearInterval(lt);
+    document.getElementById('loading').classList.remove('active');
+    displayResult(result);
+
+    sessionStats.total++;
+    if (result.verdict.includes('FAKE')) sessionStats.fake++;
+    else if (result.verdict === 'REAL' || result.verdict === 'LIKELY REAL') sessionStats.real++;
+    
+    document.getElementById('statTotal').textContent = sessionStats.total;
+    document.getElementById('statFake').textContent = sessionStats.fake;
+    document.getElementById('statReal').textContent = sessionStats.real;
+
+  } catch (e) {
+    clearInterval(lt);
+    document.getElementById('loading').classList.remove('active');
+    document.querySelector('.card').style.display = 'block';
+    document.getElementById('analyzeBtn').disabled = false;
+    showToast('❌ Analysis failed. Please try again.');
+  }
+}
+
+function clientSideDetect(text) {
+  // Client-side fallback detection
+  const tl = text.toLowerCase();
+  let score = 0;
+  const flags = [];
+
+  const fakePatterns = [
+    [/[A-Z]{5,}/, 'Excessive Capitalization', 0.1],
+    [/!{2,}/, 'Excessive Exclamation Marks', 0.1],
+    [/(share|forward|viral|breaking|urgent)/i, 'Viral Language', 0.12],
+    [/(they don't want|hidden truth|cover.?up)/i, 'Conspiracy Language', 0.2],
+    [/(shocking|unbelievable|exposed|wake up)/i, 'Emotional Manipulation', 0.1],
+    [/(unnamed source|sources say|reportedly)/i, 'Anonymous Sources', 0.08],
+    [/(scientists hate|doctors hate|one weird trick)/i, 'Clickbait Pattern', 0.2],
+    [/(before they delete|before it's too late)/i, 'Urgency Manipulation', 0.18],
+  ];
+
+  const goodPatterns = [
+    [/according to/i, -0.1],
+    [/study (shows|finds)/i, -0.08],
+    [/published in/i, -0.1],
+    [/official (statement|report)/i, -0.08],
+  ];
+
+  fakePatterns.forEach(([pattern, flag, w]) => {
+    if (pattern.test(text)) { flags.push(flag); score += w; }
+  });
+
+  goodPatterns.forEach(([pattern, w]) => {
+    if (pattern.test(tl)) score += w;
+  });
+
+  score = Math.max(0, Math.min(1, score));
+  
+  let verdict, label, credibility;
+  if (score >= 0.6) { verdict='FAKE'; label='🚨 FAKE NEWS'; credibility=Math.round((1-score)*100); }
+  else if (score >= 0.4) { verdict='LIKELY FAKE'; label='⚠️ LIKELY FAKE'; credibility=Math.round((1-score)*100); }
+  else if (score >= 0.25) { verdict='UNCERTAIN'; label='🤔 UNCERTAIN'; credibility=Math.round((1-score)*100); }
+  else if (score >= 0.1) { verdict='LIKELY REAL'; label='✅ LIKELY REAL'; credibility=Math.round((1-score)*100); }
+  else { verdict='REAL'; label='✅ CREDIBLE'; credibility=Math.round((1-score)*100); }
+
+  const hasSinhala = /[\u0D80-\u0DFF]/.test(text);
+  const hasTamil = /[\u0B80-\u0BFF]/.test(text);
+  const lang = hasSinhala ? 'sinhala' : hasTamil ? 'tamil' : 'english';
+
+  const expl = verdict === 'FAKE' || verdict === 'LIKELY FAKE'
+    ? `Found ${flags.length} red flag(s): ${flags.slice(0,3).join(', ')}. Verify through official sources.`
+    : verdict === 'UNCERTAIN'
+    ? 'Mixed signals detected. Cross-check with multiple trusted sources before sharing.'
+    : 'Content appears credible with few suspicious patterns. Always verify important claims.';
+
+  return {
+    verdict, label, confidence: score, language_detected: lang,
+    explanation: expl, red_flags: flags,
+    credibility_score: Math.max(0, Math.min(100, credibility)),
+    processing_time: 0.001
+  };
+}
+
+function displayResult(r) {
+  const isNeg = r.verdict === 'FAKE' || r.verdict === 'LIKELY FAKE';
+  const isWarn = r.verdict === 'UNCERTAIN';
+  const isGood = r.verdict === 'REAL' || r.verdict === 'LIKELY REAL';
+
+  const colorClass = r.verdict === 'FAKE' ? 'fake' :
+    r.verdict === 'LIKELY FAKE' ? 'likely-fake' :
+    r.verdict === 'UNCERTAIN' ? 'uncertain' : 'real';
+
+  const banner = document.getElementById('verdictBanner');
+  banner.className = `verdict-banner ${colorClass}`;
+
+  document.getElementById('verdictLabel').className = `verdict-label ${colorClass}`;
+  document.getElementById('verdictLabel').textContent = r.label;
+  document.getElementById('langDetected').textContent = `LANGUAGE: ${r.language_detected.toUpperCase()}`;
+  document.getElementById('verdictExplanation').textContent = r.explanation;
+
+  // Ring animation
+  const ring = document.getElementById('ringFill');
+  ring.className = `ring-fill ${colorClass}`;
+  const circumference = 188.5;
+  const offset = circumference - (r.credibility_score / 100) * circumference;
+  setTimeout(() => { ring.style.strokeDashoffset = offset; }, 100);
+  document.getElementById('ringNumber').textContent = r.credibility_score;
+
+  // Confidence bar
+  const confPct = Math.round(r.confidence * 100);
+  const confBar = document.getElementById('confBar');
+  const barColor = isNeg ? 'var(--accent2)' : isWarn ? 'var(--warn)' : 'var(--good)';
+  confBar.style.background = barColor;
+  setTimeout(() => { confBar.style.width = confPct + '%'; }, 100);
+  document.getElementById('confValue').textContent = confPct + '% fake probability';
+
+  document.getElementById('langValue').textContent = r.language_detected.charAt(0).toUpperCase() + r.language_detected.slice(1);
+  document.getElementById('timeValue').textContent = r.processing_time > 0 ? `${r.processing_time}s` : '< 0.1s (client)';
+  document.getElementById('flagCount').textContent = r.red_flags.length === 0 ? 'None ✅' : `${r.red_flags.length} flag(s) found`;
+
+  const flagsList = document.getElementById('flagsList');
+  if (r.red_flags.length === 0) {
+    flagsList.innerHTML = '<div class="no-flags">✅ No red flags detected</div>';
+  } else {
+    flagsList.innerHTML = r.red_flags.map(f => `<span class="flag-chip">${f}</span>`).join('');
+  }
+
+  document.getElementById('result').style.display = 'block';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// Load stats from API on startup
+window.onload = async () => {
+  try {
+    const r = await fetch(`${API_URL}/stats`, { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      const d = await r.json();
+      document.getElementById('statTotal').textContent = d.total_analyzed;
+      document.getElementById('statFake').textContent = d.fake_detected;
+      document.getElementById('statReal').textContent = d.real_detected;
+    }
+  } catch {}
+};
+</script>
+</body>
+</html>
